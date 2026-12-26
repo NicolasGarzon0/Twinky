@@ -493,6 +493,9 @@ final class CatcherView: NSView {
 final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow? // exists only while it is open
     private let login = NSSwitch()
+    /// macOS runs a downloaded app from a temporary place until it is moved, usually to Applications.
+    /// Open at Login fails from there with "Operation not permitted".
+    private let needsMoving = Bundle.main.bundlePath.contains("/AppTranslocation/")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !UserDefaults.standard.bool(forKey: welcomedKey) { show() }
@@ -512,7 +515,8 @@ final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
-        UserDefaults.standard.set(true, forKey: welcomedKey)
+        // Until it is moved the switch can't be used, so the window shows again next time.
+        if !needsMoving { UserDefaults.standard.set(true, forKey: welcomedKey) }
     }
 
     private func makeWindow() -> NSWindow {
@@ -531,10 +535,14 @@ final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
         loginLabel.font = .systemFont(ofSize: 14, weight: .medium)
         login.target = self
         login.action = #selector(toggleLogin)
+        login.isEnabled = !needsMoving
         login.setAccessibilityLabel(loginLabel.stringValue)
         let loginRow = NSStackView(views: [loginLabel, login])
         loginRow.spacing = 12
-        let hint = NSTextField(labelWithString: "To change this later, open Twinky again.")
+        let hint = NSTextField(labelWithString: needsMoving
+            ? "To turn this on, quit Twinky, move it to your\nApplications folder, then open it again."
+            : "To change this later, open Twinky again.")
+        hint.alignment = .center
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
 
