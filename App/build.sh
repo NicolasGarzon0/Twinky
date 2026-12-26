@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Twinky.app in this folder, and Twinky.zip to send to friends.
+# Builds Twinky.app in this folder, and Twinky.zip next to the folder, to send to friends.
 # It runs on Apple silicon and Intel, on the macOS version set in Info.plist or later.
 set -e
 cd "$(dirname "$0")"
@@ -19,5 +19,5 @@ lipo -create "$temp/arm64" "$temp/x86_64" -output Twinky.app/Contents/MacOS/Twin
 id=$(plutil -extract CFBundleIdentifier raw Info.plist)
 codesign --force --sign - -r="designated => identifier \"$id\"" Twinky.app
 # ditto keeps the signature valid, unlike some other ways of zipping.
-rm -f Twinky.zip
-ditto -c -k --norsrc --keepParent Twinky.app Twinky.zip
+rm -f ../Twinky.zip
+ditto -c -k --norsrc --keepParent Twinky.app ../Twinky.zip

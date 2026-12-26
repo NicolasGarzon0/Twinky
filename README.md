@@ -1,4 +1,4 @@
-<p align="center"><img src="logo.png" width="160" alt="Twinky logo"></p>
+<p align="center"><img src="App/logo.png" width="160" alt="Twinky logo"></p>
 
 <h1 align="center">Twinky</h1>
 
