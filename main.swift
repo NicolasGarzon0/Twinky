@@ -494,7 +494,7 @@ final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow? // exists only while it is open
     private let login = NSSwitch()
     /// macOS runs a downloaded app from a temporary place until it is moved, usually to Applications.
-    /// Open at Login fails from there with "Operation not permitted".
+    /// That place doesn't last, so it can't be opened from there at login.
     private let needsMoving = Bundle.main.bundlePath.contains("/AppTranslocation/")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
