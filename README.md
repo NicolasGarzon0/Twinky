@@ -13,11 +13,13 @@ You need a Mac with macOS 14 or later.
 
 ## Use
 
-- **Click** it to jump.
-- **Double-click** it to roll over.
-- **Drag** it to move it, or let go while moving fast to throw it.
-- **Rub** the mouse over it to pet it.
-- **Right-click** it to quit.
-- **Leave it alone** for 3 minutes and it falls asleep.
+- **Click:** jump
+- **Double-click:** roll over
+- **Drag:** move or lift it
+- **Let go mid-swing:** throw it
+- **Rub with the mouse:** pet it
+- **Right-click:** quit
+
+Leave it alone for 3 minutes and it falls asleep.
 
 To change Open at Login later, open Twinky again while it's running.

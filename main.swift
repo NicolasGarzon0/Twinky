@@ -527,9 +527,18 @@ final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let title = NSTextField(labelWithString: "Meet Twinky")
         title.font = .systemFont(ofSize: 24, weight: .bold)
-        let help = NSTextField(labelWithString: "Click it to jump, drag it to move it,\nand right-click it to quit.")
-        help.font = .systemFont(ofSize: 14)
-        help.alignment = .center
+        let controls = [("Click", "jump"), ("Double-click", "roll over"), ("Drag", "move or lift it"),
+                        ("Let go mid-swing", "throw it"), ("Rub with the mouse", "pet it"), ("Right-click", "quit")]
+        let help = NSGridView(views: controls.map { action, result in
+            let left = NSTextField(labelWithString: action), right = NSTextField(labelWithString: result)
+            left.font = .systemFont(ofSize: 14, weight: .semibold)
+            right.font = .systemFont(ofSize: 14)
+            return [left, right]
+        })
+        help.column(at: 0).xPlacement = .trailing
+        help.columnSpacing = 14
+        help.rowSpacing = 6
+        help.widthAnchor.constraint(equalToConstant: help.fittingSize.width).isActive = true // or it stretches
 
         let loginLabel = NSTextField(labelWithString: "Open at Login")
         loginLabel.font = .systemFont(ofSize: 14, weight: .medium)
@@ -553,6 +562,7 @@ final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let stack = NSStackView(views: [icon, title, help, loginRow, hint, done])
         stack.orientation = .vertical
         stack.spacing = 8
+        stack.setCustomSpacing(16, after: title)
         stack.setCustomSpacing(24, after: help)
         stack.setCustomSpacing(24, after: hint)
         stack.edgeInsets = NSEdgeInsets(top: 36, left: 0, bottom: 28, right: 0)
