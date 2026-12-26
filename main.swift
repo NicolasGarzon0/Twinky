@@ -82,7 +82,7 @@ final class DogView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        if side != .bottom { // stands on a side Dock, feet towards the edge of the screen
+        if side != .bottom, self === dog { // stands on a side Dock, feet towards the edge of the screen
             let turn = NSAffineTransform()
             turn.transformStruct = side == .left
                 ? NSAffineTransformStruct(m11: 0, m12: -1, m21: 1, m22: 0, tX: 0, tY: size.width)
@@ -488,6 +488,45 @@ final class CatcherView: NSView {
     override func mouseDown(with event: NSEvent) { dog.caughtSecondClick() }
 }
 
+/// The picture at the top of the welcome window: the dog outside, by day or, in dark mode, by night.
+final class SceneView: NSView {
+    private let portrait = DogView(frame: NSRect(origin: .zero, size: size))
+
+    override func draw(_ dirtyRect: NSRect) {
+        let night = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> NSColor {
+            NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+        }
+        func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) {
+            NSBezierPath(ovalIn: NSRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)).fill()
+        }
+        let low = night ? color(0.36, 0.42, 0.66) : color(0.80, 0.92, 0.98)
+        let high = night ? color(0.11, 0.14, 0.32) : color(0.45, 0.72, 0.92)
+        NSGradient(starting: low, ending: high)?.draw(in: bounds, angle: 90)
+        if night {
+            color(0.98, 0.95, 0.82).setFill()
+            circle(296, 118, 15) // moon
+            for (x, y) in [(70, 112), (108, 138), (150, 122), (212, 140), (262, 84), (334, 84), (40, 78)] {
+                circle(CGFloat(x), CGFloat(y), 1.2)
+            }
+        } else {
+            color(1, 0.86, 0.42).setFill()
+            circle(296, 118, 17) // sun
+            NSColor.white.withAlphaComponent(0.85).setFill()
+            for (x, y, radius) in [(62, 100, 9), (76, 105, 13), (91, 100, 9), (238, 132, 6), (248, 135, 9), (258, 132, 6)] {
+                circle(CGFloat(x), CGFloat(y), CGFloat(radius)) // clouds
+            }
+        }
+        (night ? color(0.76, 0.80, 0.92) : color(0.97, 0.98, 1)).setFill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: 30).fill() // the same ground as on the app icon
+        let place = NSAffineTransform()
+        place.translateX(by: (bounds.width - size.width * 2.2) / 2, yBy: 24)
+        place.scale(by: 2.2)
+        place.concat()
+        portrait.draw(portrait.bounds)
+    }
+}
+
 /// The window that says how to play and sets Open at Login. It shows the first time Twinky opens,
 /// and whenever Twinky is opened again while it is already running.
 final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -519,60 +558,103 @@ final class Welcome: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !needsMoving { UserDefaults.standard.set(true, forKey: welcomedKey) }
     }
 
+    private func text(_ string: String, _ size: CGFloat, _ weight: NSFont.Weight = .regular,
+                      _ color: NSColor = .labelColor) -> NSTextField {
+        let label = NSTextField(labelWithString: string)
+        let font = NSFont.systemFont(ofSize: size, weight: weight)
+        label.font = font.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? font
+        label.textColor = color
+        label.alignment = .center
+        return label
+    }
+
+    /// One line of a card: a symbol on a small brown tile, a name, and something at the far end.
+    private func row(_ symbol: String, _ name: String, _ end: NSView) -> NSView {
+        let image = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
+        image.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
+        image.contentTintColor = .white
+        let tile = NSBox()
+        tile.boxType = .custom
+        tile.borderWidth = 0
+        tile.cornerRadius = 7
+        tile.fillColor = NSColor(srgbRed: 0.66, green: 0.36, blue: 0.18, alpha: 1)
+        tile.contentViewMargins = .zero
+        tile.contentView = image
+        tile.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        tile.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        let row = NSStackView()
+        row.setViews([tile, text(name, 13, .semibold)], in: .leading)
+        row.setViews([end], in: .trailing)
+        row.spacing = 10
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
+        row.widthAnchor.constraint(equalToConstant: 312).isActive = true
+        row.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        return row
+    }
+
+    /// Rows on a rounded background.
+    private func card(_ rows: [NSView]) -> NSView {
+        let stack = NSStackView(views: rows)
+        stack.orientation = .vertical
+        stack.spacing = 0
+        stack.edgeInsets = NSEdgeInsets(top: 5, left: 0, bottom: 5, right: 0)
+        let box = NSBox()
+        box.boxType = .custom
+        box.borderWidth = 0
+        box.cornerRadius = 12
+        box.fillColor = .quaternarySystemFill
+        box.contentViewMargins = .zero
+        box.contentView = stack
+        box.widthAnchor.constraint(equalToConstant: 312).isActive = true
+        box.heightAnchor.constraint(equalToConstant: CGFloat(rows.count) * 36 + 10).isActive = true
+        return box
+    }
+
     private func makeWindow() -> NSWindow {
-        let icon = NSImageView(image: NSApp.applicationIconImage)
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.widthAnchor.constraint(equalToConstant: 112).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 112).isActive = true
+        let scene = SceneView()
+        scene.widthAnchor.constraint(equalToConstant: 360).isActive = true
+        scene.heightAnchor.constraint(equalToConstant: 160).isActive = true
 
-        let title = NSTextField(labelWithString: "Meet Twinky")
-        title.font = .systemFont(ofSize: 24, weight: .bold)
-        let controls = [("Click", "jump"), ("Double-click", "roll over"), ("Drag", "move or lift it"),
-                        ("Let go mid-swing", "throw it"), ("Rub with the mouse", "pet it"), ("Right-click", "quit")]
-        let help = NSGridView(views: controls.map { action, result in
-            let left = NSTextField(labelWithString: action), right = NSTextField(labelWithString: result)
-            left.font = .systemFont(ofSize: 14, weight: .semibold)
-            right.font = .systemFont(ofSize: 14)
-            return [left, right]
-        })
-        help.column(at: 0).xPlacement = .trailing
-        help.columnSpacing = 14
-        help.rowSpacing = 6
-        help.widthAnchor.constraint(equalToConstant: help.fittingSize.width).isActive = true // or it stretches
+        let controls = card([
+            ("cursorarrow.click", "Click", "jump"), ("cursorarrow.click.2", "Double-click", "roll over"),
+            ("hand.draw.fill", "Drag", "move or lift it"), ("wind", "Let go mid-swing", "throw it"),
+            ("heart.fill", "Rub with the mouse", "pet it"), ("power", "Right-click", "quit"),
+        ].map { row($0, $1, text($2, 13, .regular, .secondaryLabelColor)) })
 
-        let loginLabel = NSTextField(labelWithString: "Open at Login")
-        loginLabel.font = .systemFont(ofSize: 14, weight: .medium)
         login.target = self
         login.action = #selector(toggleLogin)
         login.isEnabled = !needsMoving
-        login.setAccessibilityLabel(loginLabel.stringValue)
-        let loginRow = NSStackView(views: [loginLabel, login])
-        loginRow.spacing = 12
-        let hint = NSTextField(labelWithString: needsMoving
+        login.controlSize = .small
+        login.setAccessibilityLabel("Open at Login")
+        let hint = text(needsMoving
             ? "To turn this on, quit Twinky, move it to your\nApplications folder, then open it again."
-            : "To change this later, open Twinky again.")
-        hint.alignment = .center
-        hint.font = .systemFont(ofSize: 11)
-        hint.textColor = .secondaryLabelColor
+            : "To change this later, open Twinky again.", 11, .regular, .secondaryLabelColor)
 
         let done = NSButton(title: "Done", target: self, action: #selector(close))
         done.controlSize = .large
         done.keyEquivalent = "\r"
+        done.widthAnchor.constraint(equalToConstant: 312).isActive = true
 
-        let stack = NSStackView(views: [icon, title, help, loginRow, hint, done])
+        let title = text("Meet Twinky", 26, .bold)
+        let subtitle = text("A little dog for your Dock", 13, .regular, .secondaryLabelColor)
+        let loginCard = card([row("sunrise.fill", "Open at Login", login)])
+        let stack = NSStackView(views: [scene, title, subtitle, controls, loginCard, hint, done])
         stack.orientation = .vertical
-        stack.spacing = 8
-        stack.setCustomSpacing(16, after: title)
-        stack.setCustomSpacing(24, after: help)
-        stack.setCustomSpacing(24, after: hint)
-        stack.edgeInsets = NSEdgeInsets(top: 36, left: 0, bottom: 28, right: 0)
-        stack.widthAnchor.constraint(equalToConstant: 340).isActive = true
+        stack.spacing = 12
+        stack.setCustomSpacing(16, after: scene)
+        stack.setCustomSpacing(2, after: title)
+        stack.setCustomSpacing(16, after: subtitle)
+        stack.setCustomSpacing(8, after: loginCard)
+        stack.setCustomSpacing(18, after: hint)
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 24, right: 0)
 
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Twinky"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        window.standardWindowButton(.zoomButton)?.isHidden = true
         window.isReleasedWhenClosed = false
         window.collectionBehavior = .moveToActiveSpace
         window.delegate = self
